@@ -828,6 +828,7 @@ private fun SlidingPlayerDeck(
                         placeable.placeRelative(0, 0)
                     }
                 }
+
                 // A hit target across the whole deck, gaps included. The queue
                 // and the lyrics are laid out full height, running on behind
                 // the deck, and Compose hands a touch nothing on top claims to
@@ -1115,10 +1116,12 @@ fun NowPlayingScreen(
     // on offer anyway — Android ignores orientation requests on large screens.
     val fullscreenInPlace = videoFullscreenInPlace(windowWidth, windowHeight)
     var inPlaceFullscreen by rememberSaveable { mutableStateOf(false) }
+    var videoScreenFit by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(fullscreenInPlace, videoMode) {
         if (!fullscreenInPlace || !videoMode) inPlaceFullscreen = false
     }
     val videoFullscreen = videoMode && if (fullscreenInPlace) inPlaceFullscreen else sideways
+    val screenFitVideoActive = videoMode && videoScreenFit && !videoFullscreen
     val enterFullscreen = {
         if (fullscreenInPlace) {
             inPlaceFullscreen = true
@@ -3045,6 +3048,38 @@ fun NowPlayingScreen(
                     }
                 }
 
+                // 9:16 Screen-Fit Music Video mode: fills the portrait player
+                // edge-to-edge behind the controls, feeding [playerHaze] so the
+                // lower control deck receives the same progressive glass blur
+                // and scrim treatment as portrait Canvas artwork.
+                if (screenFitVideoActive) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .hazeSource(playerHaze)
+                            .graphicsLayer {
+                                alpha = (1f - p() * 2f).coerceIn(0f, 1f) * dockFade()
+                            },
+                    ) {
+                        if (!videoRendered) {
+                            VideoLoadingBackdrop(Modifier.fillMaxSize())
+                        }
+                        MusicVideoSurface(
+                            videoId = song.videoId,
+                            fit = false,
+                            onRenderedChanged = { videoRendered = it },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Box(
+                        Modifier.matchParentSize()
+                            .graphicsLayer {
+                                alpha = (1f - p() * 2f).coerceIn(0f, 1f) * dockFade()
+                            }
+                            .background(PortraitClipScrim),
+                    )
+                }
+
                 // This transparent top gradient is always present while the modal
                 // player owns the system bar. Its opacity follows the actual top-band
                 // artwork, rather than changing the status-bar glyph colour per cover.
@@ -3067,6 +3102,7 @@ fun NowPlayingScreen(
                         Color.Black.copy(alpha = topGradientAlpha * factor)
                     }
                 }
+
                 val topScrimBrush = remember(gradientColors) {
                     Brush.verticalGradient(gradientColors)
                 }
@@ -3090,7 +3126,7 @@ fun NowPlayingScreen(
                 // above the video. When the deck slides away this layer leaves with
                 // it as well.
                 AnimatedVisibility(
-                    visible = spotifyCanvasPresentation && spotifyCanvasControlsOpen,
+                    visible = (spotifyCanvasPresentation && spotifyCanvasControlsOpen) || screenFitVideoActive,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
@@ -4132,7 +4168,7 @@ fun NowPlayingScreen(
                         // collapse into the lyrics or the queue, where the thumbnail
                         // is the still sleeve, and for the trip to the mini player,
                         // which takes the picture over.
-                        if (videoMode) {
+                        if (videoMode && !screenFitVideoActive) {
                             WhileShown({ !collapsePastHalf && !docking() }) {
                                 val videoAspect by PlayerPlatform.host.musicVideoAspect
                                     .collectAsStateWithLifecycle()
@@ -4183,9 +4219,31 @@ fun NowPlayingScreen(
                                         fullscreen = false,
                                         onToggleFullscreen = enterFullscreen,
                                         onOpenQuality = { showVideoQuality = true },
+                                        screenFit = false,
+                                        onToggleScreenFit = { videoScreenFit = true },
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .padding(8.dp),
+                                    )
+                                }
+                            }
+                        } else if (screenFitVideoActive) {
+                            WhileShown({ !collapsePastHalf && !docking() }) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 12.dp, end = 4.dp)
+                                        .graphicsLayer {
+                                            alpha = (1f - p() * 2f).coerceIn(0f, 1f)
+                                        },
+                                ) {
+                                    VideoCornerControls(
+                                        fullscreen = false,
+                                        onToggleFullscreen = enterFullscreen,
+                                        onOpenQuality = { showVideoQuality = true },
+                                        screenFit = true,
+                                        onToggleScreenFit = { videoScreenFit = false },
+                                        modifier = Modifier.align(Alignment.TopEnd),
                                     )
                                 }
                             }
@@ -4759,6 +4817,7 @@ fun NowPlayingScreen(
                     }
                     }
                 }
+
             }
         }
     }

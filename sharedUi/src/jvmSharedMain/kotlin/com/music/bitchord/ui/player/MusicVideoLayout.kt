@@ -217,6 +217,8 @@ internal fun VideoCornerControls(
     fullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     onOpenQuality: () -> Unit,
+    screenFit: Boolean? = null,
+    onToggleScreenFit: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -224,6 +226,26 @@ internal fun VideoCornerControls(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onToggleScreenFit != null && screenFit != null) {
+            Box(
+                modifier = Modifier
+                    .height(30.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        if (screenFit) Color.White.copy(alpha = 0.28f)
+                        else Color.Black.copy(alpha = 0.38f),
+                    )
+                    .clickable(onClick = onToggleScreenFit)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (screenFit) "9:16 Fit" else "9:16",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
         VideoQualityBox(onClick = onOpenQuality)
         Box(
             modifier = Modifier

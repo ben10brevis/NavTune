@@ -145,7 +145,7 @@ android {
         create("dev") {
             dimension = "env"
             applicationId = "com.dev.navtune"
-            resValue("string", "app_name", "NavTune Dev")
+            resValue("string", "app_name", "NavTune")
         }
         create("prod") {
             dimension = "env"
