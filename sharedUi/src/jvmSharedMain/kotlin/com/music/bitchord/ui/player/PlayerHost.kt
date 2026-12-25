@@ -83,7 +83,13 @@ interface PlayerHost {
      * still artwork under it until then.
      */
     @Composable
-    fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) = Unit
+    fun MusicVideo(
+        videoId: String,
+        fit: Boolean,
+        onRenderedChanged: (Boolean) -> Unit,
+        modifier: Modifier,
+        cinemascope: Boolean = false,
+    ) = Unit
 
     /** Whether [videoId] shows its picture, rather than playing as audio by the listener's choice. */
     fun showsMusicVideoPicture(videoId: String): Boolean = true
@@ -233,8 +239,9 @@ internal fun MusicVideoSurface(
     videoId: String,
     modifier: Modifier = Modifier,
     fit: Boolean = true,
+    cinemascope: Boolean = false,
     onRenderedChanged: (Boolean) -> Unit = {},
-) = PlayerPlatform.host.MusicVideo(videoId, fit, onRenderedChanged, modifier)
+) = PlayerPlatform.host.MusicVideo(videoId, fit, onRenderedChanged, modifier, cinemascope)
 
 private val NoWatch = MutableStateFlow(WatchOutputUi())
 private val NoConnect = MutableStateFlow(emptyList<ConnectOutputUi>())

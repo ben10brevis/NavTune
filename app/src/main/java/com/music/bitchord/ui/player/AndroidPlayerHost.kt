@@ -157,8 +157,14 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override val musicVideoSupported: Boolean get() = true
 
     @Composable
-    override fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) =
-        AndroidMusicVideo(videoId, fit, onRenderedChanged, modifier)
+    override fun MusicVideo(
+        videoId: String,
+        fit: Boolean,
+        onRenderedChanged: (Boolean) -> Unit,
+        modifier: Modifier,
+        cinemascope: Boolean,
+    ) =
+        AndroidMusicVideo(videoId, fit, onRenderedChanged, modifier, cinemascope = cinemascope)
 
     override fun showsMusicVideoPicture(videoId: String): Boolean = MusicOnlyPlayback.showsPicture(videoId)
 

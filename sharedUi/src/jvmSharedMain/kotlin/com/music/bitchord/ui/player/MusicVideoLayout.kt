@@ -207,6 +207,15 @@ internal fun VideoLoadingBackdrop(modifier: Modifier = Modifier) {
     }
 }
 
+internal enum class VideoAspectMode(val label: String) {
+    PORTRAIT_9_16("9:16"),
+    FIT_9_16("9:16 Fit"),
+    CINEMASCOPE_2_37("2.37:1 — Cinemascope"),
+    ;
+
+    fun next(): VideoAspectMode = entries[(ordinal + 1) % entries.size]
+}
+
 /**
  * The two glass boxes in a music video's top-right corner: the quality box —
  * the web player's VideoQuality, which reads the rendition on screen and opens
@@ -217,8 +226,8 @@ internal fun VideoCornerControls(
     fullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     onOpenQuality: () -> Unit,
-    screenFit: Boolean? = null,
-    onToggleScreenFit: (() -> Unit)? = null,
+    aspectMode: VideoAspectMode? = null,
+    onCycleAspectMode: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -226,21 +235,22 @@ internal fun VideoCornerControls(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onToggleScreenFit != null && screenFit != null) {
+        if (onCycleAspectMode != null && aspectMode != null) {
+            val active = aspectMode != VideoAspectMode.PORTRAIT_9_16
             Box(
                 modifier = Modifier
                     .height(30.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(
-                        if (screenFit) Color.White.copy(alpha = 0.28f)
+                        if (active) Color.White.copy(alpha = 0.28f)
                         else Color.Black.copy(alpha = 0.38f),
                     )
-                    .clickable(onClick = onToggleScreenFit)
+                    .clickable(onClick = onCycleAspectMode)
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = if (screenFit) "9:16 Fit" else "9:16",
+                    text = aspectMode.label,
                     color = Color.White,
                     style = MaterialTheme.typography.labelMedium,
                 )
@@ -278,7 +288,7 @@ private fun MusicVideoQualityUi.selected(): Int? =
 private fun VideoQualityBox(onClick: () -> Unit) {
     val quality by PlayerPlatform.host.musicVideoQuality.collectAsStateWithLifecycle()
     if (quality.heights.size < 2) return
-    val label = quality.selected()?.let(::videoQualityLabel) ?: "Auto"
+    val label = if (quality.held == null) "Auto" else quality.selected()?.let(::videoQualityLabel) ?: "Auto"
     Box(
         modifier = Modifier
             .height(30.dp)

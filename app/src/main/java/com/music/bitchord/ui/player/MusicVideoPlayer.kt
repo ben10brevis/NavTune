@@ -701,6 +701,7 @@ internal fun AndroidMusicVideo(
     modifier: Modifier,
     /** Which surface wins when two are mounted: the full player's, over the mini player's. */
     priority: Int = 1,
+    cinemascope: Boolean = false,
 ) {
     val foreground = rememberIsForeground()
     var view by remember { mutableStateOf<TextureView?>(null) }
@@ -759,12 +760,19 @@ internal fun AndroidMusicVideo(
                 }
                 val boundsAspect = width.toFloat() / height.coerceAtLeast(1)
                 val wider = boundsAspect > aspect
-                val (w, h) = if (wider == fit) {
+                val (baseW, baseH) = if (wider == fit) {
                     (height * aspect).roundToInt() to height
                 } else {
                     width to (width / aspect).roundToInt()
                 }
-                val placeable = measurable.measure(Constraints.fixed(w.coerceAtLeast(1), h.coerceAtLeast(1)))
+                val scopeScale = if (cinemascope && aspect > 0f && aspect < 2.37f) {
+                    2.37f / aspect
+                } else {
+                    1f
+                }
+                val w = (baseW * scopeScale).roundToInt().coerceAtLeast(1)
+                val h = (baseH * scopeScale).roundToInt().coerceAtLeast(1)
+                val placeable = measurable.measure(Constraints.fixed(w, h))
                 layout(width, height) {
                     placeable.place((width - w) / 2, (height - h) / 2)
                 }
