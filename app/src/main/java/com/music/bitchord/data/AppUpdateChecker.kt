@@ -120,15 +120,26 @@ object AppUpdateChecker {
         val asset: UpdateAsset?,
     )
 
-    suspend fun check() = withContext(Dispatchers.IO) {
-        runCatching {
+    sealed interface CheckResult {
+        data class UpdateAvailable(val version: String) : CheckResult
+        data class UpToDate(val currentVersion: String) : CheckResult
+        data object Failed : CheckResult
+    }
+
+    suspend fun check() {
+        checkManually()
+    }
+
+    suspend fun checkManually(): CheckResult = withContext(Dispatchers.IO) {
+        val result = runCatching {
             val prefix = BuildConfig.UPDATE_APK_PREFIX
             val abis = Build.SUPPORTED_ABIS.toList()
             val isTv = prefix == TV_APK_PREFIX
             val candidate = newest(RELEASE_REPOS.map { repo -> candidateFrom(repo, isTv, abis, prefix) })
-                ?: return@runCatching
+                ?: return@runCatching CheckResult.Failed
             val release = candidate.release
-            val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
+            val url = release["html_url"]?.jsonPrimitive?.contentOrNull
+                ?: return@runCatching CheckResult.Failed
             val asset = candidate.asset
             if (isNewer(candidate.version, BuildConfig.VERSION_NAME)) {
                 _available.value = UpdateInfo(
@@ -139,8 +150,12 @@ object AppUpdateChecker {
                     apkSize = asset?.size,
                     notes = release["body"]?.jsonPrimitive?.contentOrNull,
                 )
+                CheckResult.UpdateAvailable(candidate.version)
+            } else {
+                CheckResult.UpToDate(BuildConfig.VERSION_NAME)
             }
         }
+        result.getOrElse { CheckResult.Failed }
     }
 
     /**

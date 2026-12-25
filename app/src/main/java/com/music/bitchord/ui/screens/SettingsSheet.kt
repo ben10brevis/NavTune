@@ -2057,6 +2057,31 @@ fun SettingsScreen(
                     onClick = { AppSettings.setShowNerdStats(!nerdStats) },
                 )
             }
+            row("Check for updates", "update", "version", "release", "github") {
+                var checkingUpdate by remember { mutableStateOf(false) }
+                var updateStatus by remember { mutableStateOf<String?>(null) }
+                SettingsRow(
+                    icon = SfIcons.FileDownload,
+                    title = "Check for updates",
+                    subtitle = updateStatus ?: "Current version ${com.music.bitchord.BuildConfig.VERSION_NAME}",
+                    onClick = {
+                        if (checkingUpdate) return@SettingsRow
+                        checkingUpdate = true
+                        updateStatus = "Checking GitHub Releases…"
+                        backupScope.launch {
+                            updateStatus = when (val res = com.music.bitchord.data.AppUpdateChecker.checkManually()) {
+                                is com.music.bitchord.data.AppUpdateChecker.CheckResult.UpdateAvailable ->
+                                    "Update available: v${res.version}"
+                                is com.music.bitchord.data.AppUpdateChecker.CheckResult.UpToDate ->
+                                    "Up to date (v${res.currentVersion})"
+                                com.music.bitchord.data.AppUpdateChecker.CheckResult.Failed ->
+                                    "Couldn't reach GitHub Releases"
+                            }
+                            checkingUpdate = false
+                        }
+                    },
+                )
+            }
             val appIconTitle = stringResource(R.string.app_icon)
             row(appIconTitle, "icon", "launcher", "logo") {
                 var selectedIcon by remember { mutableStateOf(AppIcon.current(context)) }
