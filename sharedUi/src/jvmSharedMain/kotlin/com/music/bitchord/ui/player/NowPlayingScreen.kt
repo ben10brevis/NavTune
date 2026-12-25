@@ -4827,10 +4827,7 @@ fun NowPlayingScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .widthIn(max = PLAYER_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .padding(horizontal = PLAYER_GUTTER)
-                        .padding(bottom = 4.dp),
+                        .fillMaxWidth(),
                     enter = fadeIn(tween(220)),
                     exit = fadeOut(tween(180)),
                 ) {
@@ -4838,7 +4835,7 @@ fun NowPlayingScreen(
                         playing = isPlaying && position.advancing,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(16.dp),
+                            .height(44.dp),
                     )
                 }
 
@@ -4852,9 +4849,9 @@ private fun MinimizedRealtimeEqualizer(
     playing: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val barCount = 42
-    val heights = remember { FloatArray(barCount) { 0.16f } }
+    val steps = 26
     var phase by remember { mutableFloatStateOf(0f) }
+    var energy by remember { mutableFloatStateOf(if (playing) 1f else 0.12f) }
 
     LaunchedEffect(playing) {
         var lastMs = 0L
@@ -4862,52 +4859,98 @@ private fun MinimizedRealtimeEqualizer(
             androidx.compose.runtime.withFrameMillis { frameMs ->
                 val dt = if (lastMs == 0L) 16f else (frameMs - lastMs).coerceIn(1L, 50L).toFloat()
                 lastMs = frameMs
-                if (playing) {
-                    phase += dt * 0.0068f
-                }
-                var maxDelta = 0f
-                for (i in 0 until barCount) {
-                    val norm = i.toFloat() / (barCount - 1)
-                    val envelope = 0.55f + 0.45f * kotlin.math.sin(norm * kotlin.math.PI.toFloat())
-                    val target = if (playing) {
-                        val w1 = kotlin.math.sin(phase * 1.4f + i * 0.42f)
-                        val w2 = kotlin.math.cos(phase * 2.1f - i * 0.27f)
-                        ((0.45f + 0.32f * w1 + 0.23f * w2) * envelope).coerceIn(0.14f, 1f)
-                    } else {
-                        0.12f
-                    }
-                    val next = heights[i] + (target - heights[i]) * 0.24f
-                    maxDelta = maxOf(maxDelta, kotlin.math.abs(next - heights[i]))
-                    heights[i] = next
-                }
-                if (!playing && maxDelta < 0.001f) {
-                    return@withFrameMillis
-                }
+                phase += dt * if (playing) 0.0034f else 0.00075f
+                val targetEnergy = if (playing) 1f else 0.12f
+                energy += (targetEnergy - energy) * 0.08f
             }
-            if (!playing && heights.all { kotlin.math.abs(it - 0.12f) < 0.002f }) break
         }
     }
 
+    val bodyPath = remember { androidx.compose.ui.graphics.Path() }
+    val crestPath = remember { androidx.compose.ui.graphics.Path() }
+    val innerPath = remember { androidx.compose.ui.graphics.Path() }
+
     androidx.compose.foundation.Canvas(modifier = modifier) {
-        // Read phase to invalidate draw on each frame.
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+
         val currentPhase = phase
-        @Suppress("UNUSED_VARIABLE")
-        val tick = currentPhase
-        val gapPx = 3.dp.toPx()
-        val barWidth = ((size.width - gapPx * (barCount - 1)) / barCount).coerceAtLeast(2.dp.toPx())
-        val radius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2f, barWidth / 2f)
-        for (i in 0 until barCount) {
-            val hRatio = heights[i]
-            val barH = (hRatio * (size.height - 2.dp.toPx())).coerceAtLeast(2.5.dp.toPx())
-            val x = i * (barWidth + gapPx)
-            val y = (size.height - barH) / 2f
-            drawRoundRect(
-                color = Color.White.copy(alpha = 0.42f + hRatio * 0.5f),
-                topLeft = androidx.compose.ui.geometry.Offset(x, y),
-                size = androidx.compose.ui.geometry.Size(barWidth, barH),
-                cornerRadius = radius,
+        val currentEnergy = energy
+        val bottomY = h - 1.dp.toPx()
+        val freq = 3.2f
+        val speed = 1.05f
+
+        val xs = FloatArray(steps + 1)
+        val ys = FloatArray(steps + 1)
+        for (i in 0..steps) {
+            val t = i.toFloat() / steps
+            xs[i] = t * w
+            val env = kotlin.math.sin(t * kotlin.math.PI.toFloat()).let {
+                kotlin.math.abs(it).toDouble().pow(0.78).toFloat()
+            }
+            val y1 = kotlin.math.sin(t * kotlin.math.PI.toFloat() * freq + currentPhase * speed)
+            val y2 = kotlin.math.cos(t * kotlin.math.PI.toFloat() * (freq * 1.6f) - currentPhase * (speed * 1.25f))
+            val normalized = 0.54f + 0.46f * (y1 * 0.62f + y2 * 0.38f)
+            val lift = normalized * (h * 0.84f) * env * currentEnergy
+            ys[i] = bottomY - lift
+        }
+
+        bodyPath.reset()
+        crestPath.reset()
+        innerPath.reset()
+
+        bodyPath.moveTo(0f, h)
+        bodyPath.lineTo(xs[0], ys[0])
+        crestPath.moveTo(xs[0], ys[0])
+        val sheenOffset = 3.5.dp.toPx()
+        innerPath.moveTo(xs[0], minOf(bottomY, ys[0] + sheenOffset))
+
+        for (i in 1 until steps) {
+            val xc = (xs[i] + xs[i + 1]) * 0.5f
+            val yc = (ys[i] + ys[i + 1]) * 0.5f
+            bodyPath.quadraticTo(xs[i], ys[i], xc, yc)
+            crestPath.quadraticTo(xs[i], ys[i], xc, yc)
+            innerPath.quadraticTo(
+                xs[i],
+                minOf(bottomY, ys[i] + sheenOffset),
+                xc,
+                minOf(bottomY, yc + sheenOffset),
             )
         }
+        bodyPath.lineTo(xs[steps], ys[steps])
+        bodyPath.lineTo(xs[steps], h)
+        bodyPath.close()
+
+        crestPath.lineTo(xs[steps], ys[steps])
+        innerPath.lineTo(xs[steps], minOf(bottomY, ys[steps] + sheenOffset))
+
+        drawPath(
+            path = bodyPath,
+            brush = Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0.0f to Color.White.copy(alpha = 0.28f),
+                    0.45f to Color(0xFFAFEEFF).copy(alpha = 0.16f),
+                    1.0f to Color.White.copy(alpha = 0.02f),
+                ),
+            ),
+        )
+        drawPath(
+            path = innerPath,
+            color = Color(0xFFCDF5FF).copy(alpha = 0.22f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = 4.5.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            ),
+        )
+        drawPath(
+            path = crestPath,
+            color = Color.White.copy(alpha = 0.68f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = 1.75.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            ),
+        )
     }
 }
 
