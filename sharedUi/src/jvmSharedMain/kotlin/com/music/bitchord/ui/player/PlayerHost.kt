@@ -103,6 +103,12 @@ interface PlayerHost {
     /** Holds the picture at [height] from now on, or lets it choose with null. Remembered. */
     fun setMusicVideoQuality(height: Int?) = Unit
 
+    /** Real-time `[bass, mid, high, beatPulse]` audio energy (0..1) for the equalizer. */
+    val audioBeatBands: StateFlow<FloatArray> get() = DefaultBeatBands
+
+    /** Enables or disables real-time audio beat sampling when the equalizer is visible. */
+    fun setAudioBeatActive(active: Boolean) = Unit
+
     /**
      * Artwork for [song], resolving covers that live inside a remote file
      * (WebDAV, SMB) where the platform can. Returns [Song.thumbnailUrl] otherwise.
@@ -205,6 +211,7 @@ interface PlayerHost {
 private val NoCast = MutableStateFlow(CastUi())
 
 private val DefaultVideoAspect = MutableStateFlow(16f / 9f)
+private val DefaultBeatBands = MutableStateFlow(floatArrayOf(0f, 0f, 0f, 0f))
 
 private val NoVideoQuality = MutableStateFlow(MusicVideoQualityUi())
 

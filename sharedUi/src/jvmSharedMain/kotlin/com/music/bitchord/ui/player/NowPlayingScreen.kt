@@ -4850,8 +4850,18 @@ private fun MinimizedRealtimeEqualizer(
     modifier: Modifier = Modifier,
 ) {
     val steps = 26
+    val bands by PlayerPlatform.host.audioBeatBands.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) {
+        PlayerPlatform.host.setAudioBeatActive(true)
+        onDispose { PlayerPlatform.host.setAudioBeatActive(false) }
+    }
+
     var phase by remember { mutableFloatStateOf(0f) }
-    var energy by remember { mutableFloatStateOf(if (playing) 1f else 0.12f) }
+    var energy by remember { mutableFloatStateOf(0f) }
+    var bassLevel by remember { mutableFloatStateOf(0f) }
+    var midLevel by remember { mutableFloatStateOf(0f) }
+    var highLevel by remember { mutableFloatStateOf(0f) }
+    var pulseLevel by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(playing) {
         var lastMs = 0L
@@ -4859,9 +4869,24 @@ private fun MinimizedRealtimeEqualizer(
             androidx.compose.runtime.withFrameMillis { frameMs ->
                 val dt = if (lastMs == 0L) 16f else (frameMs - lastMs).coerceIn(1L, 50L).toFloat()
                 lastMs = frameMs
-                phase += dt * if (playing) 0.0034f else 0.00075f
-                val targetEnergy = if (playing) 1f else 0.12f
-                energy += (targetEnergy - energy) * 0.08f
+                val b = bands
+                val targetBass = if (playing) b.getOrElse(0) { 0f } else 0f
+                val targetMid = if (playing) b.getOrElse(1) { 0f } else 0f
+                val targetHigh = if (playing) b.getOrElse(2) { 0f } else 0f
+                val targetPulse = if (playing) b.getOrElse(3) { 0f } else 0f
+
+                bassLevel += (targetBass - bassLevel) * 0.25f
+                midLevel += (targetMid - midLevel) * 0.22f
+                highLevel += (targetHigh - highLevel) * 0.20f
+                pulseLevel += (targetPulse - pulseLevel) * 0.35f
+
+                val liveEnergy = (bassLevel * 0.55f + midLevel * 0.25f + pulseLevel * 0.45f)
+                    .coerceIn(0f, 1.15f)
+                val targetEnergy = if (playing) liveEnergy.coerceAtLeast(0.08f) else 0.06f
+                energy += (targetEnergy - energy) * 0.16f
+
+                val speedFactor = if (playing) 0.0022f + highLevel * 0.0038f + pulseLevel * 0.0025f else 0.0005f
+                phase += dt * speedFactor
             }
         }
     }
@@ -4878,7 +4903,7 @@ private fun MinimizedRealtimeEqualizer(
         val currentPhase = phase
         val currentEnergy = energy
         val bottomY = h - 1.dp.toPx()
-        val freq = 3.2f
+        val freq = 2.6f + midLevel * 1.4f
         val speed = 1.05f
 
         val xs = FloatArray(steps + 1)
@@ -4891,8 +4916,8 @@ private fun MinimizedRealtimeEqualizer(
             }
             val y1 = kotlin.math.sin(t * kotlin.math.PI.toFloat() * freq + currentPhase * speed)
             val y2 = kotlin.math.cos(t * kotlin.math.PI.toFloat() * (freq * 1.6f) - currentPhase * (speed * 1.25f))
-            val normalized = 0.54f + 0.46f * (y1 * 0.62f + y2 * 0.38f)
-            val lift = normalized * (h * 0.84f) * env * currentEnergy
+            val normalized = (0.38f + bassLevel * 0.35f) + (0.32f + pulseLevel * 0.35f) * (y1 * 0.62f + y2 * 0.38f)
+            val lift = normalized.coerceIn(0.05f, 1.05f) * (h * 0.86f) * env * currentEnergy
             ys[i] = bottomY - lift
         }
 

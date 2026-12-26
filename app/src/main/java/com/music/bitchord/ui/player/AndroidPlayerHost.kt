@@ -174,6 +174,13 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override fun setMusicVideoQuality(height: Int?) = MusicVideoEngine.setQuality(height)
 
+    override val audioBeatBands: StateFlow<FloatArray>
+        get() = com.music.bitchord.playback.audio.AudioBeatTap.bands
+
+    override fun setAudioBeatActive(active: Boolean) {
+        com.music.bitchord.playback.audio.AudioBeatTap.active = active
+    }
+
     @Composable
     override fun rememberRemoteArtworkUrl(song: Song?): String? =
         com.music.bitchord.ui.components.rememberRemoteArtworkUrl(song)

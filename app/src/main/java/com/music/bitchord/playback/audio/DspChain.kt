@@ -98,6 +98,9 @@ class DspChain(
         )
 
         loudness.process(block)
+        if (AudioBeatTap.active) {
+            AudioBeatTap.observe(block, currentSampleRate)
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -116,6 +119,7 @@ class DspChain(
         equalizer.reset()
         transition.reset()
         loudness.reset()
+        AudioBeatTap.reset()
     }
 
     companion object {
