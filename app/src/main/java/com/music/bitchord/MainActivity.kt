@@ -1557,7 +1557,11 @@ private fun BitChordApp(
      * Resolve and apply the video version without replacing the audio row
      * up front. This is the inverse of switchToMusicOnly.
      */
-    suspend fun switchToVideo(song: Song, pauseWhileResolving: Boolean) {
+    suspend fun switchToVideo(
+        song: Song,
+        pauseWhileResolving: Boolean,
+        notifyIfMissing: Boolean = true,
+    ) {
         val c = controller ?: return
         val index = c.currentMediaItemIndex
         if (index !in 0 until c.mediaItemCount ||
@@ -1583,7 +1587,7 @@ private fun BitChordApp(
             if (video == null || video.videoId == song.videoId) {
                 TrackLog.w("Player", "video switch found no distinct video", song.videoId)
                 if (song.videoId !in missingVersions) missingVersions += song.videoId
-                if (stillCurrent) showQueueNotice(versionContext.getString(R.string.no_video_version))
+                if (stillCurrent && notifyIfMissing) showQueueNotice(versionContext.getString(R.string.no_video_version))
                 if (stillCurrent && resumeAfterResolution) c.play()
                 return
             }
@@ -1716,6 +1720,21 @@ private fun BitChordApp(
             convertedFromAudio = null
             convertedVideoId = null
             switchingAudioVersion = false
+        }
+    }
+
+    val preferMusicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
+    LaunchedEffect(player.song?.videoId, preferMusicOnly, partyState.inParty) {
+        val current = player.song ?: return@LaunchedEffect
+        if (!current.isVideo &&
+            current.localUri == null &&
+            !preferMusicOnly &&
+            !partyState.inParty &&
+            current.videoId != convertedAudioId &&
+            current.videoId !in missingVersions &&
+            !switchingAudioVersion
+        ) {
+            switchToVideo(current, pauseWhileResolving = false, notifyIfMissing = false)
         }
     }
 
